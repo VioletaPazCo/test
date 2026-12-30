@@ -251,6 +251,12 @@ if is_data_loaded:
     from pathlib import Path
     import base64
 
+    from pathlib import Path
+    _assets = Path(__file__).resolve().parent.parent / "assets"
+    _cols = st.columns(2)
+    _cols[0].image(str(_assets / "street.png"), width=48, caption="street.png")
+    _cols[1].image(str(_assets / "parking.png"), width=48, caption="parking.png")
+
     st.markdown(t("map_title"))
     map_object = folium.Map(location=[41.3851, 2.1734], zoom_start=13, tiles="OpenStreetMap")
 
