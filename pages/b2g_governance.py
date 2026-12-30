@@ -247,73 +247,124 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Folium Map Rendering
+    # 6. Folium Map Rendering (prueba de hover resaltado + cuadradito)
     st.markdown(t("map_title"))
     map_object = folium.Map(location=[41.3851, 2.1734], zoom_start=13, tiles="OpenStreetMap")
 
+    color_hex_map = {
+        "green": "#10B981",
+        "red": "#EF4444",
+        "purple": "#8B5CF6",
+        "orange": "#F59E0B",
+    }
+    marker_hex = color_hex_map.get(layer_color, "#10B981")
+
+    # Resalte sutil al hacer hover sobre marcadores SVG de Leaflet
+    hover_css = """
+    <style>
+        .leaflet-interactive:hover {
+            stroke: #0F172A !important;
+            stroke-width: 3.5px !important;
+            fill-opacity: 1 !important;
+        }
+        .leaflet-tooltip.endolla-hover-box {
+            background: #FFFFFF !important;
+            border: 1.5px solid #CBD5E1 !important;
+            border-radius: 8px !important;
+            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18) !important;
+            padding: 8px 10px !important;
+            color: #0F172A !important;
+            opacity: 1 !important;
+        }
+    </style>
+    """
+    map_object.get_root().html.add_child(folium.Element(hover_css))
+
+    tooltip_style = (
+        "background-color: #ffffff; color: #0f172a; border: 1.5px solid #cbd5e1; "
+        "border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,0.18);"
+    )
+
     if selected_view_mode == t("layer_active"):
-        for idx, loc_row in df_gold.iterrows():
+        for _, loc_row in df_gold.iterrows():
             loc_address = loc_row.get('address_address_string', f"Location ID: {loc_row.get('location_id')}")
             car_pts = int(loc_row.get('car_ports_count', 0))
             moto_pts = int(loc_row.get('moto_ports_count', 0))
             onstreet = loc_row.get('onstreet_location', True)
-            
             location_type_label = t("map_street") if onstreet else t("map_parking")
-            specific_icon = "tree" if onstreet else "parking"
-            
-            popup_html = f"""
-            <div style="font-family: Arial, sans-serif; width: 210px;">
-                <span style="font-size: 11px; color: #555; font-weight: bold; text-transform: uppercase;">{location_type_label}</span>
-                <h4 style="margin: 4px 0 8px 0; color: #2C3E50; font-size: 13px;">{loc_address}</h4>
-                <hr style="border: 0; border-top: 1px solid #eee; margin: 5px 0;">
-                <ul style="padding-left: 15px; margin: 5px 0; font-size: 12px; color: #333;">
-                    <li><b>{t('map_car_ports')}</b> {car_pts} {t('map_ports')}</li>
-                    <li><b>{t('map_moto_ports')}</b> {moto_pts} {t('map_ports')}</li>
-                </ul>
-                <div style="margin-top: 8px; padding: 4px; background-color: #f8f9fa; border-radius: 4px; text-align: center;">
-                    <span style="font-size: 11px; font-weight: bold;">{badge}</span>
-                </div>
-            </div>
-            """
-            
-            folium.Marker(
+
+            hover_box_html = (
+                f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
+                f"<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;'>"
+                f"<span style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:{marker_hex};'>{location_type_label}</span>"
+                f"<span style='font-size:10px; color:#64748b;'>{badge}</span>"
+                f"</div>"
+                f"<div style='font-size:12px; font-weight:700; color:#0f172a; margin-bottom:5px;'>{loc_address}</div>"
+                f"<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px; color:#334155;'>"
+                f"<div><b>{t('map_car_ports')}</b> {car_pts} {t('map_ports')}</div>"
+                f"<div><b>{t('map_moto_ports')}</b> {moto_pts} {t('map_ports')}</div>"
+                f"</div>"
+                f"</div>"
+            )
+
+            folium.CircleMarker(
                 location=[loc_row['latitude'], loc_row['longitude']],
-                popup=folium.Popup(popup_html, max_width=240),
-                icon=folium.Icon(color=layer_color, icon=specific_icon, prefix="fa"),
-                tooltip=f"{loc_address} ({location_type_label})"
+                radius=8,
+                color="#FFFFFF",
+                weight=2,
+                fill=True,
+                fill_color=marker_hex,
+                fill_opacity=0.92,
+                tooltip=folium.Tooltip(
+                    hover_box_html,
+                    sticky=True,
+                    style=tooltip_style,
+                    class_name="endolla-hover-box",
+                ),
             ).add_to(map_object)
     else:
         df_layer_agg = aggregate_other_layer_locations(current_df)
         if not df_layer_agg.empty:
-            for idx, loc_row in df_layer_agg.iterrows():
+            for _, loc_row in df_layer_agg.iterrows():
                 lat = loc_row['latitude']
                 lon = loc_row['longitude']
                 total_ports = int(loc_row['total_ports'])
                 address = loc_row.get('address', t('map_no_addr'))
-                
-                specific_icon = "tree"
-                location_type_label = t("map_audit")
-                
-                popup_html = f"""
-                <div style="font-family: Arial, sans-serif; width: 230px;">
-                    <span style="font-size: 11px; color: #555; font-weight: bold; text-transform: uppercase;">{location_type_label}</span>
-                    <p style="font-size: 12px; color: #2C3E50; font-weight: bold; margin: 4px 0;">{address}</p>
-                    <hr style="border: 0; border-top: 1px solid #eee; margin: 5px 0;">
-                    <p style="font-size: 12px; color: #333; margin: 5px 0;"><b>{t('map_affected_ports')}</b> {total_ports}</p>
-                    <div style="margin-top: 8px; padding: 4px; background-color: #f8f9fa; border-radius: 4px; text-align: center;">
-                        <span style="font-size: 11px; font-weight: bold;">{badge}</span>
-                    </div>
-                </div>
-                """
-                
-                folium.Marker(
+
+                hover_box_html = (
+                    f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
+                    f"<div style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:{marker_hex}; margin-bottom:4px;'>{t('map_audit')}</div>"
+                    f"<div style='font-size:12px; font-weight:700; color:#0f172a; margin-bottom:5px;'>{address}</div>"
+                    f"<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px; color:#334155;'>"
+                    f"<b>{t('map_affected_ports')}</b> {total_ports} ({badge})"
+                    f"</div>"
+                    f"</div>"
+                )
+
+                folium.CircleMarker(
                     location=[lat, lon],
-                    popup=folium.Popup(popup_html, max_width=250),
-                    icon=folium.Icon(color=layer_color, icon=specific_icon, prefix="fa"),
-                    tooltip=f"{address} — {total_ports} {t('map_ports')}"
+                    radius=8,
+                    color="#FFFFFF",
+                    weight=2,
+                    fill=True,
+                    fill_color=marker_hex,
+                    fill_opacity=0.92,
+                    tooltip=folium.Tooltip(
+                        hover_box_html,
+                        sticky=True,
+                        style=tooltip_style,
+                        class_name="endolla-hover-box",
+                    ),
                 ).add_to(map_object)
 
-    st_folium(map_object, width=None, use_container_width=True, height=500)
+    st_folium(
+        map_object,
+        width=None,
+        use_container_width=True,
+        height=500,
+        key=f"b2g_map_{selected_view_mode}_{t('header_title')}",
+    )
+
 
     # 7. Visualizations
     if selected_view_mode != t("layer_orphan"):
