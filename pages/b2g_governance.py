@@ -164,17 +164,18 @@ if is_data_loaded:
 
     # 4. Control Sidebar Panel
     st.sidebar.header(t("sidebar_header"))
-    
+
     layer_options = [
         t("layer_active"),
         t("layer_orphan"),
         t("layer_epoch"),
-        t("layer_desync")
+        t("layer_desync"),
     ]
-    
+
     selected_view_mode = st.sidebar.radio(
         t("sidebar_radio_label"),
-        layer_options
+        layer_options,
+        label_visibility="collapsed",
     )
 
     if selected_view_mode == t("layer_active"):
