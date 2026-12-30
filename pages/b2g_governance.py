@@ -247,7 +247,9 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Folium Map Rendering (prueba RegularPolygonMarker + cajita hover)
+    # 6. Folium Map Rendering (prueba CustomIcon SVG base64 + cajita hover)
+    import base64
+
     st.markdown(t("map_title"))
     map_object = folium.Map(location=[41.3851, 2.1734], zoom_start=13, tiles="OpenStreetMap")
 
@@ -261,11 +263,6 @@ if is_data_loaded:
 
     hover_css = """
     <style>
-        .leaflet-interactive:hover {
-            stroke: #0F172A !important;
-            stroke-width: 3.5px !important;
-            fill-opacity: 1 !important;
-        }
         .leaflet-tooltip.endolla-hover-box {
             background: #FFFFFF !important;
             border: 1.5px solid #CBD5E1 !important;
@@ -274,6 +271,26 @@ if is_data_loaded:
             padding: 8px 10px !important;
             color: #0F172A !important;
             opacity: 1 !important;
+        }
+        .endolla-map-legend {
+            display: flex;
+            gap: 16px;
+            align-items: center;
+            font-size: 12px;
+            color: #334155;
+            margin: 6px 0 10px 0;
+        }
+        .endolla-legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .endolla-legend-swatch {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            border: 1.5px solid #0f172a22;
+            display: inline-block;
         }
     </style>
     """
@@ -284,17 +301,59 @@ if is_data_loaded:
         "border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,0.18);"
     )
 
+    def build_pin_custom_icon(hex_color: str, kind: str = "street") -> folium.CustomIcon:
+        if kind == "parking":
+            glyph = (
+                "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' "
+                "font-size='12' font-family='Arial, sans-serif' font-weight='700'>P</text>"
+            )
+        elif kind == "audit":
+            glyph = (
+                "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' "
+                "font-size='13' font-family='Arial, sans-serif' font-weight='700'>!</text>"
+            )
+        else:
+            # Árbol estilizado minimalista
+            glyph = (
+                "<path d='M15 7 L10 15 H13 L9 20 H21 L17 15 H20 Z' fill='#FFFFFF'/>"
+                "<rect x='14' y='20' width='2' height='3.5' fill='#FFFFFF'/>"
+            )
+
+        svg = (
+            f"<svg xmlns='http://www.w3.org/2000/svg' width='30' height='40' viewBox='0 0 30 40'>"
+            f"<path d='M15 1C7.82 1 2 6.82 2 14c0 9.75 13 25 13 25s13-15.25 13-25C28 6.82 22.18 1 15 1z' "
+            f"fill='{hex_color}' stroke='#FFFFFF' stroke-width='2'/>"
+            f"{glyph}</svg>"
+        )
+        b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+        return folium.CustomIcon(
+            icon_image=f"data:image/svg+xml;base64,{b64}",
+            icon_size=(30, 40),
+            icon_anchor=(15, 39),
+        )
+
+    icon_cache = {}
+    def get_cached_icon(hex_color: str, kind: str) -> folium.CustomIcon:
+        key = (hex_color, kind)
+        if key not in icon_cache:
+            icon_cache[key] = build_pin_custom_icon(hex_color, kind)
+        return icon_cache[key]
+
     if selected_view_mode == t("layer_active"):
+        st.markdown(
+            f"<div class='endolla-map-legend'>"
+            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_street')} (árbol)</span>"
+            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_parking')} (P)</span>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
         for _, loc_row in df_gold.iterrows():
             loc_address = loc_row.get('address_address_string', f"Location ID: {loc_row.get('location_id')}")
             car_pts = int(loc_row.get('car_ports_count', 0))
             moto_pts = int(loc_row.get('moto_ports_count', 0))
             onstreet = bool(loc_row.get('onstreet_location', True))
             location_type_label = t("map_street") if onstreet else t("map_parking")
-
-            # Rombo (4 lados) para calle, triángulo (3 lados) para parking
-            sides_count = 4 if onstreet else 3
-            rotation_deg = 45 if onstreet else 0
+            pin_kind = "street" if onstreet else "parking"
 
             hover_box_html = (
                 f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
@@ -310,16 +369,9 @@ if is_data_loaded:
                 f"</div>"
             )
 
-            folium.RegularPolygonMarker(
+            folium.Marker(
                 location=[loc_row['latitude'], loc_row['longitude']],
-                number_of_sides=sides_count,
-                rotation=rotation_deg,
-                radius=9,
-                color="#FFFFFF",
-                weight=2,
-                fill=True,
-                fill_color=marker_hex,
-                fill_opacity=0.92,
+                icon=get_cached_icon(marker_hex, pin_kind),
                 tooltip=folium.Tooltip(
                     hover_box_html,
                     sticky=True,
@@ -346,16 +398,9 @@ if is_data_loaded:
                     f"</div>"
                 )
 
-                folium.RegularPolygonMarker(
+                folium.Marker(
                     location=[lat, lon],
-                    number_of_sides=4,
-                    rotation=0,
-                    radius=9,
-                    color="#FFFFFF",
-                    weight=2,
-                    fill=True,
-                    fill_color=marker_hex,
-                    fill_opacity=0.92,
+                    icon=get_cached_icon(marker_hex, "audit"),
                     tooltip=folium.Tooltip(
                         hover_box_html,
                         sticky=True,
@@ -371,6 +416,7 @@ if is_data_loaded:
         height=500,
         key=f"b2g_map_{selected_view_mode}_{t('header_title')}",
     )
+
 
 
     # 7. Visualizations
