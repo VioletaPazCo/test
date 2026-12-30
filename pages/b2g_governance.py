@@ -364,17 +364,16 @@ if is_data_loaded:
 
     icon_cache: dict[tuple[str, str], folium.CustomIcon] = {}
 
+    raw_base_url = "https://raw.githubusercontent.com/VioletaPazCo/test/main/assets"
+
     def get_marker_icon(pin_type: str, hex_color: str) -> folium.CustomIcon:
-        key = (pin_type, hex_color)
-        if key not in icon_cache:
-            base_file = "parking.png" if pin_type == "parking" else "street.png"
-            uri = get_tinted_png_uri(base_file, hex_color)
-            icon_cache[key] = folium.CustomIcon(
-                icon_image=uri,
-                icon_size=(32, 42),
-                icon_anchor=(16, 41),
-            )
-        return icon_cache[key]
+        filename = "parking.png" if pin_type == "parking" else "street.png"
+        return folium.CustomIcon(
+            icon_image=f"{raw_base_url}/{filename}",
+            icon_size=(32, 42),
+            icon_anchor=(16, 41),
+        )
+
 
     if selected_view_mode == t("layer_active"):
         st.markdown(
