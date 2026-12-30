@@ -247,7 +247,7 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Map Rendering (pydeck IconLayer + leyenda separada + tooltip en cajita)
+    # 6. Map Rendering (pydeck IconLayer + tooltip en cajita)
     import pydeck as pdk
 
     st.markdown(t("map_title"))
@@ -261,22 +261,6 @@ if is_data_loaded:
         "orange": [245, 158, 11],
     }
     rgb = color_rgb_map.get(layer_color, [16, 185, 129])
-    hex_badge = f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})"
-
-    st.markdown(
-        f"<div style='display:flex; flex-wrap:wrap; gap:18px; align-items:center; "
-        f"font-size:12px; color:#334155; margin:6px 0 10px 0;'>"
-        f"<span style='display:inline-flex; align-items:center; gap:7px;'>"
-        f"<span style='width:12px; height:12px; border-radius:999px; background:{hex_badge}; display:inline-block;'></span>"
-        f"{t('map_street')}"
-        f"</span>"
-        f"<span style='display:inline-flex; align-items:center; gap:7px;'>"
-        f"<span style='width:12px; height:12px; border-radius:999px; background:{hex_badge}; display:inline-block;'></span>"
-        f"{t('map_parking')}"
-        f"</span>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
 
     if selected_view_mode == t("layer_active"):
         df_map = df_gold.copy()
@@ -408,7 +392,6 @@ if is_data_loaded:
                 tooltip=tooltip,
             )
             st.pydeck_chart(deck, width="stretch", height=500)
-
 
     # 7. Visualizations
     if selected_view_mode != t("layer_orphan"):
