@@ -247,7 +247,8 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Folium Map Rendering (prueba CustomIcon SVG base64 + cajita hover)
+    # 6. Folium Map Rendering (PNG locales en assets/ + CustomIcon + cajita hover)
+    from pathlib import Path
     import base64
 
     st.markdown(t("map_title"))
@@ -274,7 +275,8 @@ if is_data_loaded:
         }
         .endolla-map-legend {
             display: flex;
-            gap: 16px;
+            flex-wrap: wrap;
+            gap: 18px;
             align-items: center;
             font-size: 12px;
             color: #334155;
@@ -283,7 +285,7 @@ if is_data_loaded:
         .endolla-legend-item {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
         }
         .endolla-legend-swatch {
             width: 12px;
@@ -301,49 +303,79 @@ if is_data_loaded:
         "border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,0.18);"
     )
 
-    def build_pin_custom_icon(hex_color: str, kind: str = "street") -> folium.CustomIcon:
-        if kind == "parking":
-            glyph = (
-                "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' "
-                "font-size='12' font-family='Arial, sans-serif' font-weight='700'>P</text>"
-            )
-        elif kind == "audit":
-            glyph = (
-                "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' "
-                "font-size='13' font-family='Arial, sans-serif' font-weight='700'>!</text>"
-            )
-        else:
-            # Árbol estilizado minimalista
-            glyph = (
-                "<path d='M15 7 L10 15 H13 L9 20 H21 L17 15 H20 Z' fill='#FFFFFF'/>"
-                "<rect x='14' y='20' width='2' height='3.5' fill='#FFFFFF'/>"
-            )
+    assets_dir = Path(__file__).resolve().parent.parent / "assets"
+    tinted_dir = assets_dir / ".tinted"
 
-        svg = (
-            f"<svg xmlns='http://www.w3.org/2000/svg' width='30' height='40' viewBox='0 0 30 40'>"
-            f"<path d='M15 1C7.82 1 2 6.82 2 14c0 9.75 13 25 13 25s13-15.25 13-25C28 6.82 22.18 1 15 1z' "
-            f"fill='{hex_color}' stroke='#FFFFFF' stroke-width='2'/>"
-            f"{glyph}</svg>"
-        )
-        b64 = base64.b64encode(svg.encode("utf-8")).decode("ascii")
-        return folium.CustomIcon(
-            icon_image=f"data:image/svg+xml;base64,{b64}",
-            icon_size=(30, 40),
-            icon_anchor=(15, 39),
-        )
+    def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
+        h = hex_str.lstrip("#")
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
-    icon_cache = {}
-    def get_cached_icon(hex_color: str, kind: str) -> folium.CustomIcon:
-        key = (hex_color, kind)
+    def get_tinted_png_uri(base_name: str, hex_color: str) -> str:
+        """
+        Intenta teñir el PNG base (negro sobre transparente) al color de la capa
+        conservando el canal alfa y el interior claro/blanco; si Pillow no está,
+        devuelve el PNG base en base64.
+        """
+        src_path = assets_dir / base_name
+        if not src_path.exists():
+            return str(src_path)
+
+        color_slug = hex_color.lstrip("#").lower()
+        out_path = tinted_dir / f"{src_path.stem}_{color_slug}.png"
+
+        try:
+            from PIL import Image
+            import numpy as np
+
+            if not out_path.exists():
+                tinted_dir.mkdir(parents=True, exist_ok=True)
+                img = Image.open(src_path).convert("RGBA")
+                arr = np.array(img, dtype=np.float32)
+
+                r, g, b, a = arr[..., 0], arr[..., 1], arr[..., 2], arr[..., 3]
+                target_r, target_g, target_b = hex_to_rgb(hex_color)
+
+                # Oscuridad del trazo (0 = blanco/fondo, 1 = negro puro)
+                luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
+                ink_mask = np.clip(1.0 - luminance, 0.0, 1.0)
+
+                out = np.zeros_like(arr)
+                # Mantiene zonas claras/blancas interiores (como el círculo de la P)
+                white_mask = np.clip((luminance - 0.75) / 0.25, 0.0, 1.0) * (a > 20)
+
+                out[..., 0] = ink_mask * target_r + white_mask * 255.0
+                out[..., 1] = ink_mask * target_g + white_mask * 255.0
+                out[..., 2] = ink_mask * target_b + white_mask * 255.0
+                out[..., 3] = np.maximum(a * ink_mask, white_mask * a)
+
+                Image.fromarray(out.clip(0, 255).astype(np.uint8), mode="RGBA").save(out_path)
+
+            data = out_path.read_bytes()
+        except Exception:
+            data = src_path.read_bytes()
+
+        b64 = base64.b64encode(data).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+
+    icon_cache: dict[tuple[str, str], folium.CustomIcon] = {}
+
+    def get_marker_icon(pin_type: str, hex_color: str) -> folium.CustomIcon:
+        key = (pin_type, hex_color)
         if key not in icon_cache:
-            icon_cache[key] = build_pin_custom_icon(hex_color, kind)
+            base_file = "parking.png" if pin_type == "parking" else "street.png"
+            uri = get_tinted_png_uri(base_file, hex_color)
+            icon_cache[key] = folium.CustomIcon(
+                icon_image=uri,
+                icon_size=(32, 42),
+                icon_anchor=(16, 41),
+            )
         return icon_cache[key]
 
     if selected_view_mode == t("layer_active"):
         st.markdown(
             f"<div class='endolla-map-legend'>"
-            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_street')} (árbol)</span>"
-            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_parking')} (P)</span>"
+            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_street')}</span>"
+            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_parking')}</span>"
             f"</div>",
             unsafe_allow_html=True,
         )
@@ -353,7 +385,7 @@ if is_data_loaded:
             moto_pts = int(loc_row.get('moto_ports_count', 0))
             onstreet = bool(loc_row.get('onstreet_location', True))
             location_type_label = t("map_street") if onstreet else t("map_parking")
-            pin_kind = "street" if onstreet else "parking"
+            pin_type = "street" if onstreet else "parking"
 
             hover_box_html = (
                 f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
@@ -371,7 +403,7 @@ if is_data_loaded:
 
             folium.Marker(
                 location=[loc_row['latitude'], loc_row['longitude']],
-                icon=get_cached_icon(marker_hex, pin_kind),
+                icon=get_marker_icon(pin_type, marker_hex),
                 tooltip=folium.Tooltip(
                     hover_box_html,
                     sticky=True,
@@ -400,7 +432,7 @@ if is_data_loaded:
 
                 folium.Marker(
                     location=[lat, lon],
-                    icon=get_cached_icon(marker_hex, "audit"),
+                    icon=get_marker_icon("street", marker_hex),
                     tooltip=folium.Tooltip(
                         hover_box_html,
                         sticky=True,
