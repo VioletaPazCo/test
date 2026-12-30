@@ -247,7 +247,7 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Folium Map Rendering (prueba de hover resaltado + cuadradito)
+    # 6. Folium Map Rendering (prueba pin SVG + cajita hover)
     st.markdown(t("map_title"))
     map_object = folium.Map(location=[41.3851, 2.1734], zoom_start=13, tiles="OpenStreetMap")
 
@@ -259,13 +259,16 @@ if is_data_loaded:
     }
     marker_hex = color_hex_map.get(layer_color, "#10B981")
 
-    # Resalte sutil al hacer hover sobre marcadores SVG de Leaflet
     hover_css = """
     <style>
-        .leaflet-interactive:hover {
-            stroke: #0F172A !important;
-            stroke-width: 3.5px !important;
-            fill-opacity: 1 !important;
+        .endolla-pin-wrap {
+            transition: transform 0.14s ease, filter 0.14s ease;
+            transform-origin: 15px 38px;
+        }
+        .endolla-pin-wrap:hover {
+            transform: scale(1.18);
+            filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.35));
+            z-index: 9999 !important;
         }
         .leaflet-tooltip.endolla-hover-box {
             background: #FFFFFF !important;
@@ -285,13 +288,38 @@ if is_data_loaded:
         "border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,0.18);"
     )
 
+    def make_pin_icon(hex_color: str, kind: str = "street") -> folium.DivIcon:
+        # Glifo interno simple: "P" para parking, círculo/árbol estilizado para calle/auditoría
+        if kind == "parking":
+            inner = "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' font-size='12' font-family='Arial, sans-serif' font-weight='700'>P</text>"
+        elif kind == "audit":
+            inner = "<text x='15' y='19' text-anchor='middle' fill='#FFFFFF' font-size='13' font-family='Arial, sans-serif' font-weight='700'>!</text>"
+        else:
+            inner = "<circle cx='15' cy='15' r='4.5' fill='#FFFFFF'/>"
+
+        svg_html = f"""
+        <div class="endolla-pin-wrap" style="width:30px;height:40px;">
+            <svg width="30" height="40" viewBox="0 0 30 40" xmlns="http://www.w3.org/2000/svg">
+                <path d="M15 1C7.82 1 2 6.82 2 14c0 9.75 13 25 13 25s13-15.25 13-25C28 6.82 22.18 1 15 1z"
+                      fill="{hex_color}" stroke="#FFFFFF" stroke-width="2"/>
+                {inner}
+            </svg>
+        </div>
+        """
+        return folium.DivIcon(
+            html=svg_html,
+            icon_size=(30, 40),
+            icon_anchor=(15, 39),
+        )
+
     if selected_view_mode == t("layer_active"):
         for _, loc_row in df_gold.iterrows():
             loc_address = loc_row.get('address_address_string', f"Location ID: {loc_row.get('location_id')}")
             car_pts = int(loc_row.get('car_ports_count', 0))
             moto_pts = int(loc_row.get('moto_ports_count', 0))
-            onstreet = loc_row.get('onstreet_location', True)
+            onstreet = bool(loc_row.get('onstreet_location', True))
             location_type_label = t("map_street") if onstreet else t("map_parking")
+            pin_kind = "street" if onstreet else "parking"
 
             hover_box_html = (
                 f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
@@ -307,14 +335,9 @@ if is_data_loaded:
                 f"</div>"
             )
 
-            folium.CircleMarker(
+            folium.Marker(
                 location=[loc_row['latitude'], loc_row['longitude']],
-                radius=8,
-                color="#FFFFFF",
-                weight=2,
-                fill=True,
-                fill_color=marker_hex,
-                fill_opacity=0.92,
+                icon=make_pin_icon(marker_hex, pin_kind),
                 tooltip=folium.Tooltip(
                     hover_box_html,
                     sticky=True,
@@ -341,14 +364,9 @@ if is_data_loaded:
                     f"</div>"
                 )
 
-                folium.CircleMarker(
+                folium.Marker(
                     location=[lat, lon],
-                    radius=8,
-                    color="#FFFFFF",
-                    weight=2,
-                    fill=True,
-                    fill_color=marker_hex,
-                    fill_opacity=0.92,
+                    icon=make_pin_icon(marker_hex, "audit"),
                     tooltip=folium.Tooltip(
                         hover_box_html,
                         sticky=True,
@@ -364,7 +382,6 @@ if is_data_loaded:
         height=500,
         key=f"b2g_map_{selected_view_mode}_{t('header_title')}",
     )
-
 
     # 7. Visualizations
     if selected_view_mode != t("layer_orphan"):
