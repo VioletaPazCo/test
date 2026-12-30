@@ -247,212 +247,167 @@ if is_data_loaded:
         unsafe_allow_html=True
     )
 
-    # 6. Folium Map Rendering (PNG locales en assets/ + CustomIcon + cajita hover)
-    from pathlib import Path
-    import base64
-    _assets = Path(__file__).resolve().parent.parent / "assets"
-    _cols = st.columns(2)
-    _cols[0].image(str(_assets / "street.png"), width=48, caption="street.png")
-    _cols[1].image(str(_assets / "parking.png"), width=48, caption="parking.png")
-
+    # 6. Map Rendering (pydeck IconLayer + leyenda separada + tooltip en cajita)
+    import pydeck as pdk
 
     st.markdown(t("map_title"))
-    map_object = folium.Map(location=[41.3851, 2.1734], zoom_start=13, tiles="OpenStreetMap")
-
-    color_hex_map = {
-        "green": "#10B981",
-        "red": "#EF4444",
-        "purple": "#8B5CF6",
-        "orange": "#F59E0B",
-    }
-    marker_hex = color_hex_map.get(layer_color, "#10B981")
-
-    hover_css = """
-    <style>
-        .leaflet-tooltip.endolla-hover-box {
-            background: #FFFFFF !important;
-            border: 1.5px solid #CBD5E1 !important;
-            border-radius: 8px !important;
-            box-shadow: 0 6px 18px rgba(15, 23, 42, 0.18) !important;
-            padding: 8px 10px !important;
-            color: #0F172A !important;
-            opacity: 1 !important;
-        }
-        .endolla-map-legend {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 18px;
-            align-items: center;
-            font-size: 12px;
-            color: #334155;
-            margin: 6px 0 10px 0;
-        }
-        .endolla-legend-item {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-        }
-        .endolla-legend-swatch {
-            width: 12px;
-            height: 12px;
-            border-radius: 999px;
-            border: 1.5px solid #0f172a22;
-            display: inline-block;
-        }
-    </style>
-    """
-    map_object.get_root().html.add_child(folium.Element(hover_css))
-
-    tooltip_style = (
-        "background-color: #ffffff; color: #0f172a; border: 1.5px solid #cbd5e1; "
-        "border-radius: 8px; padding: 8px 10px; box-shadow: 0 6px 18px rgba(15,23,42,0.18);"
-    )
-
-    assets_dir = Path(__file__).resolve().parent.parent / "assets"
-    tinted_dir = assets_dir / ".tinted"
-
-    def hex_to_rgb(hex_str: str) -> tuple[int, int, int]:
-        h = hex_str.lstrip("#")
-        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
-
-    def get_tinted_png_uri(base_name: str, hex_color: str) -> str:
-        """
-        Intenta teñir el PNG base (negro sobre transparente) al color de la capa
-        conservando el canal alfa y el interior claro/blanco; si Pillow no está,
-        devuelve el PNG base en base64.
-        """
-        src_path = assets_dir / base_name
-        if not src_path.exists():
-            return str(src_path)
-
-        color_slug = hex_color.lstrip("#").lower()
-        out_path = tinted_dir / f"{src_path.stem}_{color_slug}.png"
-
-        try:
-            from PIL import Image
-            import numpy as np
-
-            if not out_path.exists():
-                tinted_dir.mkdir(parents=True, exist_ok=True)
-                img = Image.open(src_path).convert("RGBA")
-                arr = np.array(img, dtype=np.float32)
-
-                r, g, b, a = arr[..., 0], arr[..., 1], arr[..., 2], arr[..., 3]
-                target_r, target_g, target_b = hex_to_rgb(hex_color)
-
-                # Oscuridad del trazo (0 = blanco/fondo, 1 = negro puro)
-                luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0
-                ink_mask = np.clip(1.0 - luminance, 0.0, 1.0)
-
-                out = np.zeros_like(arr)
-                # Mantiene zonas claras/blancas interiores (como el círculo de la P)
-                white_mask = np.clip((luminance - 0.75) / 0.25, 0.0, 1.0) * (a > 20)
-
-                out[..., 0] = ink_mask * target_r + white_mask * 255.0
-                out[..., 1] = ink_mask * target_g + white_mask * 255.0
-                out[..., 2] = ink_mask * target_b + white_mask * 255.0
-                out[..., 3] = np.maximum(a * ink_mask, white_mask * a)
-
-                Image.fromarray(out.clip(0, 255).astype(np.uint8), mode="RGBA").save(out_path)
-
-            data = out_path.read_bytes()
-        except Exception:
-            data = src_path.read_bytes()
-
-        b64 = base64.b64encode(data).decode("ascii")
-        return f"data:image/png;base64,{b64}"
-
-    icon_cache: dict[tuple[str, str], folium.CustomIcon] = {}
 
     raw_base_url = "https://raw.githubusercontent.com/VioletaPazCo/test/main/assets"
 
-    def get_marker_icon(pin_type: str, hex_color: str) -> folium.CustomIcon:
-        filename = "parking.png" if pin_type == "parking" else "street.png"
-        return folium.CustomIcon(
-            icon_image=f"{raw_base_url}/{filename}",
-            icon_size=(32, 42),
-            icon_anchor=(16, 41),
-        )
+    color_rgb_map = {
+        "green": [16, 185, 129],
+        "red": [239, 68, 68],
+        "purple": [139, 92, 246],
+        "orange": [245, 158, 11],
+    }
+    rgb = color_rgb_map.get(layer_color, [16, 185, 129])
+    hex_badge = f"rgb({rgb[0]}, {rgb[1]}, {rgb[2]})"
 
-
-    if selected_view_mode == t("layer_active"):
-        st.markdown(
-            f"<div class='endolla-map-legend'>"
-            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_street')}</span>"
-            f"<span class='endolla-legend-item'><span class='endolla-legend-swatch' style='background:{marker_hex};'></span>{t('map_parking')}</span>"
-            f"</div>",
-            unsafe_allow_html=True,
-        )
-        for _, loc_row in df_gold.iterrows():
-            loc_address = loc_row.get('address_address_string', f"Location ID: {loc_row.get('location_id')}")
-            car_pts = int(loc_row.get('car_ports_count', 0))
-            moto_pts = int(loc_row.get('moto_ports_count', 0))
-            onstreet = bool(loc_row.get('onstreet_location', True))
-            location_type_label = t("map_street") if onstreet else t("map_parking")
-            pin_type = "street" if onstreet else "parking"
-
-            hover_box_html = (
-                f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
-                f"<div style='display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;'>"
-                f"<span style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:{marker_hex};'>{location_type_label}</span>"
-                f"<span style='font-size:10px; color:#64748b;'>{badge}</span>"
-                f"</div>"
-                f"<div style='font-size:12px; font-weight:700; color:#0f172a; margin-bottom:5px;'>{loc_address}</div>"
-                f"<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px; color:#334155;'>"
-                f"<div><b>{t('map_car_ports')}</b> {car_pts} {t('map_ports')}</div>"
-                f"<div><b>{t('map_moto_ports')}</b> {moto_pts} {t('map_ports')}</div>"
-                f"</div>"
-                f"</div>"
-            )
-
-            folium.Marker(
-                location=[loc_row['latitude'], loc_row['longitude']],
-                icon=get_marker_icon(pin_type, marker_hex),
-                tooltip=folium.Tooltip(
-                    hover_box_html,
-                    sticky=True,
-                    style=tooltip_style,
-                    class_name="endolla-hover-box",
-                ),
-            ).add_to(map_object)
-    else:
-        df_layer_agg = aggregate_other_layer_locations(current_df)
-        if not df_layer_agg.empty:
-            for _, loc_row in df_layer_agg.iterrows():
-                lat = loc_row['latitude']
-                lon = loc_row['longitude']
-                total_ports = int(loc_row['total_ports'])
-                address = loc_row.get('address', t('map_no_addr'))
-
-                hover_box_html = (
-                    f"<div style='font-family: Arial, sans-serif; min-width: 190px; max-width: 250px; line-height: 1.35;'>"
-                    f"<div style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; color:{marker_hex}; margin-bottom:4px;'>{t('map_audit')}</div>"
-                    f"<div style='font-size:12px; font-weight:700; color:#0f172a; margin-bottom:5px;'>{address}</div>"
-                    f"<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px; color:#334155;'>"
-                    f"<b>{t('map_affected_ports')}</b> {total_ports} ({badge})"
-                    f"</div>"
-                    f"</div>"
-                )
-
-                folium.Marker(
-                    location=[lat, lon],
-                    icon=get_marker_icon("street", marker_hex),
-                    tooltip=folium.Tooltip(
-                        hover_box_html,
-                        sticky=True,
-                        style=tooltip_style,
-                        class_name="endolla-hover-box",
-                    ),
-                ).add_to(map_object)
-
-    st_folium(
-        map_object,
-        width=None,
-        use_container_width=True,
-        height=500,
-        key=f"b2g_map_{selected_view_mode}_{t('header_title')}",
+    st.markdown(
+        f"<div style='display:flex; flex-wrap:wrap; gap:18px; align-items:center; "
+        f"font-size:12px; color:#334155; margin:6px 0 10px 0;'>"
+        f"<span style='display:inline-flex; align-items:center; gap:7px;'>"
+        f"<span style='width:12px; height:12px; border-radius:999px; background:{hex_badge}; display:inline-block;'></span>"
+        f"{t('map_street')}"
+        f"</span>"
+        f"<span style='display:inline-flex; align-items:center; gap:7px;'>"
+        f"<span style='width:12px; height:12px; border-radius:999px; background:{hex_badge}; display:inline-block;'></span>"
+        f"{t('map_parking')}"
+        f"</span>"
+        f"</div>",
+        unsafe_allow_html=True,
     )
 
+    if selected_view_mode == t("layer_active"):
+        df_map = df_gold.copy()
+        if df_map.empty:
+            st.info(t("map_no_data") if "map_no_data" in globals() else "Sin ubicaciones para mostrar.")
+        else:
+            if "onstreet_location" not in df_map.columns:
+                df_map["onstreet_location"] = True
+
+            df_map["tipo_label"] = df_map["onstreet_location"].map(
+                lambda v: t("map_street") if bool(v) else t("map_parking")
+            )
+            df_map["icon_data"] = df_map["onstreet_location"].map(
+                lambda v: {
+                    "url": f"{raw_base_url}/street.png" if bool(v) else f"{raw_base_url}/parking.png",
+                    "width": 128,
+                    "height": 128,
+                    "anchorY": 128,
+                    "mask": True,
+                }
+            )
+            df_map["badge_label"] = badge
+            df_map["car_pts"] = df_map.get("car_ports_count", 0)
+            df_map["car_pts"] = df_map["car_pts"].fillna(0).astype(int)
+            df_map["moto_pts"] = df_map.get("moto_ports_count", 0)
+            df_map["moto_pts"] = df_map["moto_pts"].fillna(0).astype(int)
+
+            if "address_address_string" in df_map.columns:
+                df_map["addr"] = df_map["address_address_string"].fillna("")
+            elif "location_id" in df_map.columns:
+                df_map["addr"] = df_map["location_id"].astype(str)
+            else:
+                df_map["addr"] = ""
+
+            layer = pdk.Layer(
+                "IconLayer",
+                data=df_map,
+                get_icon="icon_data",
+                get_position=["longitude", "latitude"],
+                get_size=36,
+                size_scale=1,
+                get_color=rgb,
+                pickable=True,
+            )
+            tooltip = {
+                "html": (
+                    "<div style='font-family:Arial,sans-serif; min-width:200px; max-width:260px; line-height:1.35;'>"
+                    "<div style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-bottom:4px;'>"
+                    "{tipo_label} · {badge_label}</div>"
+                    "<div style='font-size:12px; font-weight:700; margin-bottom:5px;'>{addr}</div>"
+                    "<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px;'>"
+                    "<div><b>Coches:</b> {car_pts}</div>"
+                    "<div><b>Motos:</b> {moto_pts}</div>"
+                    "</div>"
+                    "</div>"
+                ),
+                "style": {
+                    "backgroundColor": "#FFFFFF",
+                    "color": "#0F172A",
+                    "border": "1.5px solid #CBD5E1",
+                    "borderRadius": "8px",
+                    "padding": "8px 10px",
+                    "boxShadow": "0 6px 18px rgba(15,23,42,0.18)",
+                },
+            }
+            deck = pdk.Deck(
+                layers=[layer],
+                initial_view_state=pdk.ViewState(latitude=41.3851, longitude=2.1734, zoom=12.5),
+                map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+                tooltip=tooltip,
+            )
+            st.pydeck_chart(deck, width="stretch", height=500)
+    else:
+        df_layer_agg = aggregate_other_layer_locations(current_df)
+        if df_layer_agg.empty:
+            st.info("Sin ubicaciones de auditoría para esta capa.")
+        else:
+            df_map = df_layer_agg.copy()
+            df_map["tipo_label"] = t("map_audit")
+            df_map["badge_label"] = badge
+            df_map["total_ports"] = df_map.get("total_ports", 0)
+            df_map["total_ports"] = df_map["total_ports"].fillna(0).astype(int)
+            df_map["addr"] = df_map.get("address", t("map_no_addr")).fillna(t("map_no_addr"))
+            df_map["icon_data"] = df_map.apply(
+                lambda _: {
+                    "url": f"{raw_base_url}/street.png",
+                    "width": 128,
+                    "height": 128,
+                    "anchorY": 128,
+                    "mask": True,
+                },
+                axis=1,
+            )
+
+            layer = pdk.Layer(
+                "IconLayer",
+                data=df_map,
+                get_icon="icon_data",
+                get_position=["longitude", "latitude"],
+                get_size=36,
+                size_scale=1,
+                get_color=rgb,
+                pickable=True,
+            )
+            tooltip = {
+                "html": (
+                    "<div style='font-family:Arial,sans-serif; min-width:200px; max-width:260px; line-height:1.35;'>"
+                    "<div style='font-size:10px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-bottom:4px;'>"
+                    "{tipo_label} · {badge_label}</div>"
+                    "<div style='font-size:12px; font-weight:700; margin-bottom:5px;'>{addr}</div>"
+                    "<div style='border-top:1px solid #e2e8f0; padding-top:5px; font-size:11px;'>"
+                    "<b>Puertos afectados:</b> {total_ports}"
+                    "</div>"
+                    "</div>"
+                ),
+                "style": {
+                    "backgroundColor": "#FFFFFF",
+                    "color": "#0F172A",
+                    "border": "1.5px solid #CBD5E1",
+                    "borderRadius": "8px",
+                    "padding": "8px 10px",
+                    "boxShadow": "0 6px 18px rgba(15,23,42,0.18)",
+                },
+            }
+            deck = pdk.Deck(
+                layers=[layer],
+                initial_view_state=pdk.ViewState(latitude=41.3851, longitude=2.1734, zoom=12.5),
+                map_style="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
+                tooltip=tooltip,
+            )
+            st.pydeck_chart(deck, width="stretch", height=500)
 
 
     # 7. Visualizations
