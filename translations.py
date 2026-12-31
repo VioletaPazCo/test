@@ -4,16 +4,16 @@ import streamlit as st
 TEXTS = {
     "ES": {
         # --- App Routing & Navigation (app.py) ---
-        "nav_b2g_title": "B2G - Gobernanza de Red",
-        "nav_desc_title": "Analítica de Red",
+        "nav_b2g_title": "Gobernanza de Red",
+        "nav_desc_title": "Descripción de la Red",
         "nav_cat_product": "Producto / Gobernanza",
         "nav_cat_presentation": "Presentación & Análisis",
 
         # --- App Config & Header (b2g_governance.py & network_description.py) ---
         "app_title": "Endolla B2G — Gobernanza de Red",
         "header_title": "Gobernanza de Datos - Red ENDOLLA Barcelona (B2G)",
-        "header_subtitle": "",
-        "net_title": "Analítica de Red - ENDOLLA Barcelona",
+        "header_subtitle": "Cuadro de mando para la gestión pública: monitorización de la integridad telemétrica, fallos de sensores y gobernanza de catálogos desincronizados.",
+        "net_title": "ENDOLLA BARCELONA — Pipeline Analítico y Gobernanza de Infraestructura",
 
         # --- KPIs ---
         "kpi_active": "🟢 Puertos Activos Sanos",
@@ -27,26 +27,26 @@ TEXTS = {
         "unit_ports": "puertos",
 
         # --- Sidebar ---
-        "sidebar_header": "Selecionar Capa",
+        "sidebar_header": "Filtros de Gobernanza",
         "sidebar_radio_label": "Seleccione la Capa a Inspeccionar:",
-        "layer_active": "🟢 Red Activa Sana",
-        "layer_orphan": "🔴 Registros Telemétricos Huérfanos",
-        "layer_epoch": "⚙️ Fallos de Sensor Epoch",
-        "layer_desync": "🟡 Activos Silenciosos (Desincronizados)",
+        "layer_active": "🟢 Red Operativa",
+        "layer_orphan": "🔴 Registros Huérfanos",
+        "layer_epoch": "⚙️ Fallos de Epoch",
+        "layer_desync": "🟡 Activos Silenciosos",
 
         # --- Layer Names & Badges ---
-        "lname_active": "Red Activa",
+        "lname_active": "Red Operativa",
         "lname_orphan": "Registros Huérfanos",
         "lname_epoch": "Fallos Epoch",
         "lname_desync": "Gobernanza Desincronizada",
 
-        "badge_active": "🟢 Activo / Sano",
+        "badge_active": "🟢 Operativa",
         "badge_orphan": "🔴 Cuarentena / Huérfano",
         "badge_epoch": "⚙️ Fallo Epoch",
         "badge_desync": "🟡 SKU Desincronizado / Lag",
 
         # --- Summary Banner ---
-        "layer_view_prefix": "Capa:",
+        "layer_view_prefix": "Capa Visualización:",
         "banner_title": "Resumen de la Capa Seleccionada ({layer_name}):",
         "banner_time": "Horizonte Temporal:",
         "banner_no_time": "Sin registro temporal",
@@ -81,7 +81,7 @@ TEXTS = {
         "info_no_conn": "ℹ Tipos de conector no disponibles para esta capa.",
 
         # --- Power Distribution Section ---
-        "power_dist_title": "Distribución de Puertos por Conector y Potencia Nominal",
+        "power_dist_title": "3.3. Distribución de Puertos por Conector y Potencia Nominal",
         "chart_power_conn": "Tipo de Conector",
         "chart_power_legend": "Potencia Nominal",
         "chart_power_label": "Potencia Instalada",
@@ -119,7 +119,7 @@ TEXTS = {
 
         "tbl_loc_id": "ID Ubicación",
         "tbl_station_id": "ID Estación",
-        "tbl_emitted_ports": "Puertos Reportados",
+        "tbl_emitted_ports": "Puertos Emitidos en Cuarentena",
         "tbl_total_events": "Eventos Totales",
 
         # --- Silent / Desynced Assets Section ---
@@ -177,10 +177,8 @@ TEXTS = {
         "subtab_cat": "2. Dimensión Reciente - Catálogo",
         "subtab_fact": "3. Telemetría & Tabla de Hechos",
 
-        "sec2_intro": "Caracterización de la infraestructura física, evolución histórica de la red (snapshots acumulados del catálogo) y análisis geoespacial; los cortes anuales reflejan la cobertura disponible a fecha de carga.",
-        "subtab_evo_guide": "Compara la incorporación acumulada de puertos y potencia instalada frente al mix de conectores y casos de uso.",
-        "subtab_cat_guide": "Contrasta la dispersión de puertos por ubicación con su distribución en Barcelona.",
-        "sec2_fact_intro": "Análisis de eventos de telemetría, cobertura histórica y patrones temporales de disponibilidad; revisa volumen, periodicidad y cobertura anual antes de sacar conclusiones operativas.",
+        "sec2_intro": "Caracterización de la infraestructura física, evolución temporal de la red y análisis geoespacial.",
+        "sec2_fact_intro": "Análisis de eventos de telemetría, cobertura histórica y patrones temporales de disponibilidad.",
 
         "chart_title_evo": "Incorporación de Puertos y Potencia Instalada Acumulada",
         "chart_title_conn": "Evolución Histórica por Tipo de Conector",
@@ -219,27 +217,14 @@ TEXTS = {
         "temp_opt_weekly": "Semanal (Días de la semana)",
         "temp_opt_hourly": "Horario (Horas del día)",
 
-        "chart_temp_monthly": "Distribución Porcentual de Eventos por Mes",
-        "chart_temp_weekly": "Distribución Porcentual de Eventos por Día de la Semana",
-        "chart_temp_hourly": "Distribución Porcentual de Eventos por Hora del Día",
+        "chart_temp_monthly": "⏱️ Distribución Porcentual de Eventos por Mes",
+        "chart_temp_weekly": "⏱️ Distribución Porcentual de Eventos por Día de la Semana",
+        "chart_temp_hourly": "⏱️ Distribución Porcentual de Eventos por Hora del Día",
 
         "axis_month": "Mes",
         "axis_day_of_week": "Día de la Semana",
         "axis_hour_of_day": "Hora del Día",
         "axis_telemetry_events_pct": "Eventos Telemétricos (%)",
-
-        "month_1": "Enero",
-        "month_2": "Febrero",
-        "month_3": "Marzo",
-        "month_4": "Abril",
-        "month_5": "Mayo",
-        "month_6": "Junio",
-        "month_7": "Julio",
-        "month_8": "Agosto",
-        "month_9": "Septiembre",
-        "month_10": "Octubre",
-        "month_11": "Noviembre",
-        "month_12": "Diciembre",
 
         "day_monday": "Lunes",
         "day_tuesday": "Martes",
@@ -249,7 +234,7 @@ TEXTS = {
         "day_saturday": "Sábado",
         "day_sunday": "Domingo",
 
-        "chart_annual_coverage": "Cobertura Anual de Eventos de Telemetría vs. Puertos Activos",
+        "chart_annual_coverage": "📈 Cobertura Anual de Eventos de Telemetría vs. Puertos Activos",
         "axis_num_events": "Número de Eventos",
         "legend_events_year": "Eventos por Año",
 
@@ -259,21 +244,21 @@ TEXTS = {
         "sec3_intro": "Análisis del crecimiento histórico acumulado, distribución por casos de uso y perfil técnico de conectores y potencias nominales.",
         "sec3_power_dist_title": "Distribución de Puertos por Conector y Potencia Nominal",
         "val_unknown": "Desconocido",
-        "err_master_not_found": "DataFrame 'df_master' no está disponible en el entorno actual para procesar la telemetría."
+        "err_master_not_found": "El DataFrame 'df_master' no está disponible en el entorno actual para procesar la telemetría."
     },
 
     "EN": {
         # --- App Routing & Navigation (app.py) ---
-        "nav_b2g_title": "B2G - Network Governance",
-        "nav_desc_title": "Network Analytics",
+        "nav_b2g_title": "Network Governance",
+        "nav_desc_title": "Network Description",
         "nav_cat_product": "Product / Governance",
         "nav_cat_presentation": "Presentation & Analysis",
 
         # --- App Config & Header (b2g_governance.py & network_description.py) ---
         "app_title": "Endolla B2G — Network Governance",
         "header_title": "Data Governance - ENDOLLA Barcelona Network (B2G)",
-        "header_subtitle": "",
-        "net_title": "Network Analytics - ENDOLLA Barcelona",
+        "header_subtitle": "Public management dashboard: monitoring telemetry integrity, sensor faults, and desynchronized catalog governance.",
+        "net_title": "ENDOLLA BARCELONA — Analytical Pipeline & Infrastructure Governance",
 
         # --- KPIs ---
         "kpi_active": "🟢 Healthy Active Ports",
@@ -287,26 +272,26 @@ TEXTS = {
         "unit_ports": "ports",
 
         # --- Sidebar ---
-        "sidebar_header": "Select Layer",
+        "sidebar_header": "Governance Filters",
         "sidebar_radio_label": "Select Layer to Inspect:",
-        "layer_active": "🟢 Healthy Active Network",
-        "layer_orphan": "🔴 Orphan Telemetry Records",
-        "layer_epoch": "⚙️ Epoch Sensor Faults",
-        "layer_desync": "🟡 Silent Assets (Desynchronized)",
+        "layer_active": "🟢 Operational Network",
+        "layer_orphan": "🔴 Orphan Records",
+        "layer_epoch": "⚙️ Epoch Errors",
+        "layer_desync": "🟡 Silent Assets",
 
         # --- Layer Names & Badges ---
-        "lname_active": "Active Network",
+        "lname_active": "Operational Network",
         "lname_orphan": "Orphan Records",
         "lname_epoch": "Epoch Faults",
         "lname_desync": "Desynchronized Governance",
 
-        "badge_active": "🟢 Active / Healthy",
+        "badge_active": "🟢 Operational",
         "badge_orphan": "🔴 Quarantine / Orphan",
         "badge_epoch": "⚙️ Epoch Fault",
         "badge_desync": "🟡 SKU Desynced / Lag",
 
         # --- Summary Banner ---
-        "layer_view_prefix": "Layer:",
+        "layer_view_prefix": "Visualization Layer:",
         "banner_title": "Selected Layer Summary ({layer_name}):",
         "banner_time": "Time Horizon:",
         "banner_no_time": "No temporal record",
@@ -341,7 +326,7 @@ TEXTS = {
         "info_no_conn": "ℹ️ Connector types not available for this layer.",
 
         # --- Power Distribution Section ---
-        "power_dist_title": "Distribution of Ports by Connector and Nominal Power",
+        "power_dist_title": "3.3. Distribution of Ports by Connector and Nominal Power",
         "chart_power_conn": "Connector Type",
         "chart_power_legend": "Nominal Power",
         "chart_power_label": "Installed Power",
@@ -379,7 +364,7 @@ TEXTS = {
 
         "tbl_loc_id": "Location ID",
         "tbl_station_id": "Station ID",
-        "tbl_emitted_ports": "Reported Ports",
+        "tbl_emitted_ports": "Emitted Ports in Quarantine",
         "tbl_total_events": "Total Events",
 
         # --- Silent / Desynced Assets Section ---
@@ -437,10 +422,8 @@ TEXTS = {
         "subtab_cat": "2. Recent Dimension - Catalog",
         "subtab_fact": "3. Telemetry & Fact Table",
 
-        "sec2_intro": "Physical infrastructure characterization, historical network evolution (cumulative catalog snapshots), and geospatial analysis; annual slices reflect telemetry coverage as of each ingestion run.",
-        "subtab_evo_guide": "Compare cumulative port additions and installed power against connector and use-case mixes.",
-        "subtab_cat_guide": "Contrast port dispersion per location against the spatial footprint in Barcelona.",
-        "sec2_fact_intro": "Telemetry event analysis, historical coverage, and availability time patterns; inspect global volume, periodicity, and annual coverage before drawing operational conclusions.",
+        "sec2_intro": "Physical infrastructure characterization, temporal network evolution, and geospatial analysis.",
+        "sec2_fact_intro": "Telemetry event analysis, historical coverage, and availability time patterns.",
 
         "chart_title_evo": "Port Additions and Cumulative Installed Power",
         "chart_title_conn": "Historical Evolution by Connector Type",
@@ -479,27 +462,14 @@ TEXTS = {
         "temp_opt_weekly": "Weekly (Days of week)",
         "temp_opt_hourly": "Hourly (Hours of day)",
 
-        "chart_temp_monthly": "Event Percentage Distribution by Month",
-        "chart_temp_weekly": "Event Percentage Distribution by Day of Week",
-        "chart_temp_hourly": "Event Percentage Distribution by Hour of Day",
+        "chart_temp_monthly": "⏱️ Event Percentage Distribution by Month",
+        "chart_temp_weekly": "⏱️ Event Percentage Distribution by Day of Week",
+        "chart_temp_hourly": "⏱️ Event Percentage Distribution by Hour of Day",
 
         "axis_month": "Month",
         "axis_day_of_week": "Day of Week",
         "axis_hour_of_day": "Hour of Day",
         "axis_telemetry_events_pct": "Telemetry Events (%)",
-
-        "month_1": "January",
-        "month_2": "February",
-        "month_3": "March",
-        "month_4": "April",
-        "month_5": "May",
-        "month_6": "June",
-        "month_7": "July",
-        "month_8": "August",
-        "month_9": "September",
-        "month_10": "October",
-        "month_11": "November",
-        "month_12": "December",
 
         "day_monday": "Monday",
         "day_tuesday": "Tuesday",
@@ -509,7 +479,7 @@ TEXTS = {
         "day_saturday": "Saturday",
         "day_sunday": "Sunday",
 
-        "chart_annual_coverage": "Annual Coverage of Telemetry Events vs. Active Ports",
+        "chart_annual_coverage": "📈 Annual Coverage of Telemetry Events vs. Active Ports",
         "axis_num_events": "Number of Events",
         "legend_events_year": "Events per Year",
 
